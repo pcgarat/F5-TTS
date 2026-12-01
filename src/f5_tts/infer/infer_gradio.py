@@ -47,13 +47,29 @@ from f5_tts.infer.utils_infer import (
 from f5_tts.model import DiT, UNetT
 
 
-DEFAULT_TTS_MODEL = "F5-TTS_v1"
-tts_model_choice = DEFAULT_TTS_MODEL
-
-DEFAULT_TTS_MODEL_CFG = [
+OFFICIAL_MODEL_NAME = "F5-TTS_v1"
+OFFICIAL_MODEL_CFG = [
     "hf://SWivid/F5-TTS/F5TTS_v1_Base/model_1250000.safetensors",
     "hf://SWivid/F5-TTS/F5TTS_v1_Base/vocab.txt",
     json.dumps(dict(dim=1024, depth=22, heads=16, ff_mult=2, text_dim=512, conv_layers=4)),
+]
+
+
+def env_or(name, default=""):
+    """Variable de entorno con valor por defecto; la cadena vacía cuenta como no definida."""
+    return os.environ.get(name, "").strip() or default
+
+
+# El modelo por defecto puede sustituirse por un fine-tune sin tocar el código:
+# F5TTS_MODEL_NAME (etiqueta), F5TTS_CKPT, F5TTS_VOCAB y F5TTS_MODEL_CFG (JSON con la arquitectura).
+# Los URI hf://user/repo/fichero se descargan la primera vez y quedan en la caché de HuggingFace.
+DEFAULT_TTS_MODEL = env_or("F5TTS_MODEL_NAME", OFFICIAL_MODEL_NAME)
+tts_model_choice = DEFAULT_TTS_MODEL
+
+DEFAULT_TTS_MODEL_CFG = [
+    env_or("F5TTS_CKPT", OFFICIAL_MODEL_CFG[0]),
+    env_or("F5TTS_VOCAB", OFFICIAL_MODEL_CFG[1]),
+    env_or("F5TTS_MODEL_CFG", OFFICIAL_MODEL_CFG[2]),
 ]
 
 
@@ -63,9 +79,8 @@ vocoder = load_vocoder()
 
 
 def load_f5tts():
-    ckpt_path = str(cached_path(DEFAULT_TTS_MODEL_CFG[0]))
-    F5TTS_model_cfg = json.loads(DEFAULT_TTS_MODEL_CFG[2])
-    return load_model(DiT, F5TTS_model_cfg, ckpt_path)
+    # Mismo camino que el modelo "Custom", de modo que el vocab configurado también se aplique aquí.
+    return load_custom(*DEFAULT_TTS_MODEL_CFG)
 
 
 def load_e2tts():

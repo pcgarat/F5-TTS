@@ -17,6 +17,13 @@ SHELL := /bin/bash
 # Precedencia: línea de comandos > .env > valores por defecto de este Makefile.
 -include .env
 
+# Modelo por defecto de la interfaz web, configurable desde .env (ver .env.example).
+# Sin .env ni variables se usa el checkpoint oficial F5-TTS v1.
+export F5TTS_MODEL_NAME F5TTS_CKPT F5TTS_VOCAB F5TTS_MODEL_CFG
+
+# Fichero de entorno para los contenedores, si existe.
+ENV_FILE := $(if $(wildcard .env),--env-file .env,)
+
 # ------------------------------------------------------------------ entorno --
 # Si existe .venv se usa automáticamente; si no, el intérprete del sistema.
 VENV ?= .venv
@@ -44,8 +51,8 @@ TORCH_VERSION ?= 2.8.0
 TORCH_VARIANT ?= cu128
 
 MODEL   ?= F5TTS_v1_Base
-CKPT    ?=
-VOCAB   ?=
+CKPT    ?= $(F5TTS_CKPT)
+VOCAB   ?= $(F5TTS_VOCAB)
 MODEL_CFG ?=
 CONFIG  ?= F5TTS_v1_Base.yaml
 ARGS    ?=
@@ -295,12 +302,12 @@ docker-build: ## Construye la imagen (IMAGE=f5tts:v1, PORT)
 	docker build --build-arg PORT=$(PORT) -t $(IMAGE) .
 
 docker-run: ## Ejecuta el contenedor en modo interactivo (PORT, HOST_PORT, HF_CACHE_VOL)
-	docker run --rm -it --gpus=all \
+	docker run --rm -it --gpus=all $(ENV_FILE) \
 		--mount 'type=volume,source=$(HF_CACHE_VOL),target=/root/.cache/huggingface/hub/' \
 		-p $(HOST_PORT):$(PORT) $(IMAGE) bash
 
-docker-gradio: ## Ejecuta el contenedor sirviendo la UI en 0.0.0.0 (PORT, HOST_PORT)
-	docker run --rm -it --gpus=all \
+docker-gradio: ## Ejecuta el contenedor sirviendo la UI en 0.0.0.0 (PORT, HOST_PORT, .env)
+	docker run --rm -it --gpus=all $(ENV_FILE) \
 		--mount 'type=volume,source=$(HF_CACHE_VOL),target=/root/.cache/huggingface/hub/' \
 		-p $(HOST_PORT):$(PORT) -e PORT=$(PORT) $(IMAGE) \
 		f5-tts_infer-gradio --host 0.0.0.0 --port $(PORT)
