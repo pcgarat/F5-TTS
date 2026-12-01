@@ -1,6 +1,10 @@
 # Customed
 .vscode/
-tests/
+# `tests/` es el output_dir por defecto de la inferencia CLI, pero también
+# alberga los tests del proyecto: se ignora el contenido y se conservan los .py.
+tests/*
+!tests/conftest.py
+!tests/test_*.py
 runs/
 data/
 ckpts/

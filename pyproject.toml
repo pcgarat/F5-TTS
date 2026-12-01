@@ -53,6 +53,14 @@ eval = [
     "zhconv",
     "zhon",
 ]
+dev = [
+    "pre-commit",
+    "pytest",
+    "pytest-cov",
+    # Misma versión que fija .pre-commit-config.yaml (CI): la 0.16+ activa por
+    # defecto muchas más reglas y este repo no las cumple todavía.
+    "ruff==0.11.2",
+]
 
 [project.urls]
 Homepage = "https://github.com/SWivid/F5-TTS"
@@ -62,3 +70,10 @@ Homepage = "https://github.com/SWivid/F5-TTS"
 "f5-tts_infer-gradio" = "f5_tts.infer.infer_gradio:main"
 "f5-tts_finetune-cli" = "f5_tts.train.finetune_cli:main"
 "f5-tts_finetune-gradio" = "f5_tts.train.finetune_gradio:main"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"
+
+[tool.coverage.run]
+source = ["f5_tts"]

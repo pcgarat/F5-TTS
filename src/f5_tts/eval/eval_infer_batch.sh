@@ -2,21 +2,29 @@
 set -e
 export PYTHONWARNINGS="ignore::UserWarning,ignore::FutureWarning"
 
-# Configuration parameters
-MODEL_NAME="F5TTS_v1_Base"
-SEEDS=(0 1 2)
-CKPTSTEPS=(1250000)
-TASKS=("seedtts_test_zh" "seedtts_test_en" "ls_pc_test_clean")
-LS_TEST_CLEAN_PATH="data/LibriSpeech/test-clean"
-GPUS="[0,1,2,3,4,5,6,7]"
-OFFLINE_MODE=false
+# Configuration parameters. Every value can be overridden from the environment,
+# e.g. `MODEL_NAME=F5TTS_Base SEEDS="0" GPUS="[0]" bash eval_infer_batch.sh`
+MODEL_NAME=${MODEL_NAME:-"F5TTS_v1_Base"}
+SEEDS=${SEEDS:-"0 1 2"}
+CKPTSTEPS=${CKPTSTEPS:-"1250000"}
+TASKS=${TASKS:-"seedtts_test_zh seedtts_test_en ls_pc_test_clean"}
+LS_TEST_CLEAN_PATH=${LS_TEST_CLEAN_PATH:-"data/LibriSpeech/test-clean"}
+GPUS=${GPUS:-"[0,1,2,3,4,5,6,7]"}
+OFFLINE_MODE=${OFFLINE_MODE:-false}
+PYTHON=${PYTHON:-"python"}
+ACCELERATE=${ACCELERATE:-"accelerate"}
+
+read -ra SEEDS <<< "$SEEDS"
+read -ra CKPTSTEPS <<< "$CKPTSTEPS"
+read -ra TASKS <<< "$TASKS"
 
 # Parse arguments
-if [ $OFFLINE_MODE = true ]; then
+if [ "$OFFLINE_MODE" = true ]; then
     LOCAL="--local"
 else
     LOCAL=""
 fi
+
 INFER_ONLY=false
 while [[ $# -gt 0 ]]; do
     case $1 in
@@ -32,6 +40,8 @@ while [[ $# -gt 0 ]]; do
 done
 
 echo "======== Starting F5-TTS batch evaluation task..."
+echo "======== Model: ${MODEL_NAME} | Ckpt steps: ${CKPTSTEPS[*]} | Seeds: ${SEEDS[*]}"
+echo "======== Tasks: ${TASKS[*]} | GPUs: ${GPUS}"
 if [ "$INFER_ONLY" = true ]; then
     echo "======== Mode: Execute infer tasks only"
 else
@@ -50,19 +60,22 @@ execute_eval_tasks() {
     
     case $task_name in
         "seedtts_test_zh")
-            python src/f5_tts/eval/eval_seedtts_testset.py -e wer -l zh -g "$gen_wav_dir" -n "$GPUS" $LOCAL
-            python src/f5_tts/eval/eval_seedtts_testset.py -e sim -l zh -g "$gen_wav_dir" -n "$GPUS" $LOCAL
-            python src/f5_tts/eval/eval_utmos.py --audio_dir "$gen_wav_dir"
+            $PYTHON src/f5_tts/eval/eval_seedtts_testset.py -e wer -l zh -g "$gen_wav_dir" -n "$GPUS" $LOCAL
+            $PYTHON src/f5_tts/eval/eval_seedtts_testset.py -e sim -l zh -g "$gen_wav_dir" -n "$GPUS" $LOCAL
+            $PYTHON src/f5_tts/eval/eval_utmos.py --audio_dir "$gen_wav_dir"
             ;;
         "seedtts_test_en")
-            python src/f5_tts/eval/eval_seedtts_testset.py -e wer -l en -g "$gen_wav_dir" -n "$GPUS" $LOCAL
-            python src/f5_tts/eval/eval_seedtts_testset.py -e sim -l en -g "$gen_wav_dir" -n "$GPUS" $LOCAL
-            python src/f5_tts/eval/eval_utmos.py --audio_dir "$gen_wav_dir"
+            $PYTHON src/f5_tts/eval/eval_seedtts_testset.py -e wer -l en -g "$gen_wav_dir" -n "$GPUS" $LOCAL
+            $PYTHON src/f5_tts/eval/eval_seedtts_testset.py -e sim -l en -g "$gen_wav_dir" -n "$GPUS" $LOCAL
+            $PYTHON src/f5_tts/eval/eval_utmos.py --audio_dir "$gen_wav_dir"
             ;;
         "ls_pc_test_clean")
-            python src/f5_tts/eval/eval_librispeech_test_clean.py -e wer -g "$gen_wav_dir" -n "$GPUS" -p "$LS_TEST_CLEAN_PATH" $LOCAL
-            python src/f5_tts/eval/eval_librispeech_test_clean.py -e sim -g "$gen_wav_dir" -n "$GPUS" -p "$LS_TEST_CLEAN_PATH" $LOCAL
-            python src/f5_tts/eval/eval_utmos.py --audio_dir "$gen_wav_dir"
+            $PYTHON src/f5_tts/eval/eval_librispeech_test_clean.py -e wer -g "$gen_wav_dir" -n "$GPUS" -p "$LS_TEST_CLEAN_PATH" $LOCAL
+            $PYTHON src/f5_tts/eval/eval_librispeech_test_clean.py -e sim -g "$gen_wav_dir" -n "$GPUS" -p "$LS_TEST_CLEAN_PATH" $LOCAL
+            $PYTHON src/f5_tts/eval/eval_utmos.py --audio_dir "$gen_wav_dir"
+            ;;
+        *)
+            echo "======== Unknown task: ${task_name}, skipping eval"
             ;;
     esac
     
@@ -83,10 +96,10 @@ for ckptstep in "${CKPTSTEPS[@]}"; do
         
         # Execute each infer task sequentially
         for task in "${TASKS[@]}"; do
-            echo ">>>>>>>> Executing infer task: accelerate launch src/f5_tts/eval/eval_infer_batch.py -s ${seed} -n \"${MODEL_NAME}\" -t \"${task}\" -c ${ckptstep} $LOCAL"
+            echo ">>>>>>>> Executing infer task: $ACCELERATE launch src/f5_tts/eval/eval_infer_batch.py -s ${seed} -n \"${MODEL_NAME}\" -t \"${task}\" -c ${ckptstep} $LOCAL"
             
             # Execute infer task (foreground execution, wait for completion)
-            accelerate launch src/f5_tts/eval/eval_infer_batch.py -s ${seed} -n "${MODEL_NAME}" -t "${task}" -c ${ckptstep} -p "${LS_TEST_CLEAN_PATH}" $LOCAL
+            $ACCELERATE launch src/f5_tts/eval/eval_infer_batch.py -s ${seed} -n "${MODEL_NAME}" -t "${task}" -c ${ckptstep} -p "${LS_TEST_CLEAN_PATH}" $LOCAL
             
             # If not infer-only mode, launch corresponding eval task
             if [ "$INFER_ONLY" = false ]; then
