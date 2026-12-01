@@ -137,6 +137,10 @@ The same `.env` also selects the model the app loads at start-up (see
 [Default model](#default-model)): `make docker-gradio` forwards it with
 `--env-file`, and the downloaded weights stay in the HuggingFace cache volume.
 
+`make infer-gradio` and `make finetune-gradio` can run side by side: the
+finetuning UI takes the port after the inference one (`PORT + 1`). Set `PORT_FT`
+in `.env` to pin it to a specific value.
+
 ### Runtime
 
 Deployment solution with Triton and TensorRT-LLM.

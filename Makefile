@@ -59,7 +59,9 @@ ARGS    ?=
 TOML    ?=
 
 PORT    ?= 7860
-PORT_FT ?= 7861
+# El finetuning toma el puerto siguiente al de inferencia salvo que se fije
+# PORT_FT en el entorno (o en .env), de modo que nunca choquen por defecto.
+PORT_FT ?= $(shell expr $(PORT) + 1)
 HOST    ?= 127.0.0.1
 SHARE   ?=
 
