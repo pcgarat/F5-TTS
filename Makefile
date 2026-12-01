@@ -13,6 +13,10 @@
 SHELL := /bin/bash
 .DEFAULT_GOAL := help
 
+# Carga opcional de .env (si no existe se usan los valores por defecto).
+# Precedencia: línea de comandos > .env > valores por defecto de este Makefile.
+-include .env
+
 # ------------------------------------------------------------------ entorno --
 # Si existe .venv se usa automáticamente; si no, el intérprete del sistema.
 VENV ?= .venv
@@ -88,7 +92,7 @@ DEST  ?= ckpts
 HF_CLI := $(if $(wildcard $(dir $(PYTHON))hf),$(dir $(PYTHON))hf,hf)
 
 IMAGE        ?= f5tts:v1
-HOST_PORT    ?= 7860
+HOST_PORT    ?= $(PORT)
 HF_CACHE_VOL ?= f5-tts
 
 CKPT_ARG      := $(if $(CKPT),--ckpt_file $(CKPT),)
@@ -287,19 +291,19 @@ eval-utmos: ## UTMOS sobre GEN_WAV_DIR
 ##@ Docker
 # =============================================================================
 
-docker-build: ## Construye la imagen (IMAGE=f5tts:v1)
-	docker build -t $(IMAGE) .
+docker-build: ## Construye la imagen (IMAGE=f5tts:v1, PORT)
+	docker build --build-arg PORT=$(PORT) -t $(IMAGE) .
 
-docker-run: ## Ejecuta el contenedor en modo interactivo (HOST_PORT, HF_CACHE_VOL)
+docker-run: ## Ejecuta el contenedor en modo interactivo (PORT, HOST_PORT, HF_CACHE_VOL)
 	docker run --rm -it --gpus=all \
 		--mount 'type=volume,source=$(HF_CACHE_VOL),target=/root/.cache/huggingface/hub/' \
-		-p $(HOST_PORT):7860 $(IMAGE)
+		-p $(HOST_PORT):$(PORT) $(IMAGE) bash
 
-docker-gradio: ## Ejecuta el contenedor sirviendo la UI en 0.0.0.0
+docker-gradio: ## Ejecuta el contenedor sirviendo la UI en 0.0.0.0 (PORT, HOST_PORT)
 	docker run --rm -it --gpus=all \
 		--mount 'type=volume,source=$(HF_CACHE_VOL),target=/root/.cache/huggingface/hub/' \
-		-p $(HOST_PORT):7860 $(IMAGE) \
-		f5-tts_infer-gradio --host 0.0.0.0 --port 7860
+		-p $(HOST_PORT):$(PORT) -e PORT=$(PORT) $(IMAGE) \
+		f5-tts_infer-gradio --host 0.0.0.0 --port $(PORT)
 
 # =============================================================================
 ##@ Limpieza

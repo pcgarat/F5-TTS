@@ -124,6 +124,15 @@ docker container run --rm -it --gpus=all --mount 'type=volume,source=f5-tts,targ
 docker container run --rm -it --gpus=all --mount 'type=volume,source=f5-tts,target=/root/.cache/huggingface/hub/' -p 7860:7860 ghcr.io/swivid/f5-tts:main f5-tts_infer-gradio --host 0.0.0.0
 ```
 
+The port is configurable via a local `.env` file (`cp .env.example .env`). `make`
+targets and `docker compose` pick it up automatically; for plain `docker run` pass
+`--env-file .env` together with the matching `-p` mapping:
+
+```bash
+# With PORT=8080 in .env
+docker container run --rm -it --gpus=all --env-file .env -p 8080:8080 ghcr.io/swivid/f5-tts:main
+```
+
 ### Runtime
 
 Deployment solution with Triton and TensorRT-LLM.
@@ -168,15 +177,18 @@ f5-tts_infer-gradio --share
 <details>
 <summary>NVIDIA device docker compose file example</summary>
 
+The port comes from the `.env` file next to `compose.yaml` (docker compose reads it
+automatically for interpolation). With no `.env` present it defaults to `7860`.
+
 ```yaml
 services:
   f5-tts:
     image: ghcr.io/swivid/f5-tts:main
     ports:
-      - "7860:7860"
+      - "${HOST_PORT:-7860}:${PORT:-7860}"
     environment:
-      GRADIO_SERVER_PORT: 7860
-    entrypoint: ["f5-tts_infer-gradio", "--port", "7860", "--host", "0.0.0.0"]
+      PORT: ${PORT:-7860}
+    entrypoint: ["f5-tts_infer-gradio", "--port", "${PORT:-7860}", "--host", "0.0.0.0"]
     deploy:
       resources:
         reservations:

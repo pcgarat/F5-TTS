@@ -28,6 +28,12 @@ ENV SHELL=/bin/bash
 
 VOLUME /root/.cache/huggingface/hub/
 
-EXPOSE 7860
+# Puerto interno de la interfaz web. Se puede fijar en tiempo de build con
+# --build-arg PORT=... o en tiempo de ejecución con -e PORT=... / --env-file .env
+ARG PORT=7860
+ENV PORT=${PORT}
+EXPOSE ${PORT}
 
 WORKDIR /workspace/F5-TTS
+
+CMD ["/bin/sh", "-c", "exec f5-tts_infer-gradio --host 0.0.0.0 --port \"${PORT}\""]
