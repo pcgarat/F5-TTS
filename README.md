@@ -133,6 +133,10 @@ targets and `docker compose` pick it up automatically; for plain `docker run` pa
 docker container run --rm -it --gpus=all --env-file .env -p 8080:8080 ghcr.io/swivid/f5-tts:main
 ```
 
+The same `.env` also selects the model the app loads at start-up (see
+[Default model](#default-model)): `make docker-gradio` forwards it with
+`--env-file`, and the downloaded weights stay in the HuggingFace cache volume.
+
 ### Runtime
 
 Deployment solution with Triton and TensorRT-LLM.
@@ -172,6 +176,31 @@ f5-tts_infer-gradio --port 7860 --host 0.0.0.0
 
 # Launch a share link
 f5-tts_infer-gradio --share
+```
+
+#### Default model
+
+The app loads the official `F5-TTS_v1` checkpoint unless told otherwise. A fine-tune
+can be used as the default without touching the code, via environment variables
+(`cp .env.example .env`):
+
+| Variable           | Meaning                                                                        |
+|--------------------|--------------------------------------------------------------------------------|
+| `F5TTS_MODEL_NAME` | Label shown in the UI                                                          |
+| `F5TTS_CKPT`       | Checkpoint: local path or `hf://user_id/repo_id/file`                          |
+| `F5TTS_VOCAB`      | Vocab file: local path or `hf://user_id/repo_id/file`                          |
+| `F5TTS_MODEL_CFG`  | Transformer architecture as JSON; only needed if it differs from F5-TTS v1 Base |
+
+`hf://` URIs are downloaded on the first run and reused afterwards from the
+HuggingFace cache (`~/.cache/huggingface/hub`), so the model is fetched only when
+it is not there yet. Example with the Spanish fine-tune
+[jpgallegoar/F5-Spanish](https://huggingface.co/jpgallegoar/F5-Spanish):
+
+```bash
+# .env
+F5TTS_MODEL_NAME=F5-TTS Spanish
+F5TTS_CKPT=hf://jpgallegoar/F5-Spanish/model_1250000.safetensors
+F5TTS_VOCAB=hf://jpgallegoar/F5-Spanish/vocab.txt
 ```
 
 <details>
